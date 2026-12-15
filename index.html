@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigenère Cipher — Aplikasi Pengamanan Pesan Rahasia</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cream: {
+              50: '#FCF9F6',
+              100: '#F5EEE9',
+              200: '#EAE0D8',
+            },
+            rosewood: {
+              50: '#FDF4F4',
+              100: '#F8E3E4',
+              200: '#F2C6C8',
+              400: '#B9787B',
+              500: '#9E5A5E',
+              600: '#80464A',
+              700: '#68383B',
+              900: '#3D2426',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F7F1EC;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(242, 198, 200, 0.32) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(158, 90, 94, 0.14) 0px, transparent 50%);
+      color: #3D2426;
+      min-height: 100vh;
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(158, 90, 94, 0.14);
+      box-shadow: 0 10px 30px -10px rgba(61, 36, 38, 0.08);
+    }
+
+    .tabula-cell {
+      width: 24px;
+      height: 24px;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .animate-fade-up {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-rosewood-200 selection:text-rosewood-900">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 rounded-xl bg-rosewood-900 px-4 py-3 text-sm font-medium text-white shadow-lg transition-all">
+    <i data-lucide="check-circle-2" class="h-4 w-4 text-rosewood-200"></i>
+    <span id="toastMessage">Berhasil disalin!</span>
+  </div>
+
+  <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
+    <!-- Header -->
+    <header class="mb-8 text-center">
+      <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-rosewood-200 bg-white/80 px-3.5 py-1 text-xs font-semibold tracking-wide text-rosewood-600 shadow-sm">
+        <i data-lucide="shield-check" class="h-3.5 w-3.5 text-rosewood-500"></i>
+        <span>KRIPTOGRAFI KLASIK</span>
+      </div>
+      <h1 class="font-display text-3xl font-extrabold tracking-tight text-rosewood-900 sm:text-4xl">
+        Vigenère Cipher
+      </h1>
+      <p class="mt-2 text-sm text-rosewood-700/80 sm:text-base">
+        Aplikasi Pengamanan Pesan Rahasia dengan Metode Substitusi Polialfabetik
+      </p>
+    </header>
+
+    <!-- Main Navigation Tabs -->
+    <div class="mb-6 flex flex-wrap items-center justify-center gap-2">
+      <button type="button" data-tab="app" class="tab-btn inline-flex items-center gap-2 rounded-xl bg-rosewood-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rosewood-700">
+        <i data-lucide="lock" class="h-4 w-4"></i>
+        Enkripsi &amp; Dekripsi
+      </button>
+      <button type="button" data-tab="steps" class="tab-btn inline-flex items-center gap-2 rounded-xl bg-white/80 px-4 py-2 text-sm font-semibold text-rosewood-700 border border-rosewood-200/80 transition hover:bg-rosewood-50">
+        <i data-lucide="calculator" class="h-4 w-4"></i>
+        Langkah Perhitungan
+      </button>
+      <button type="button" data-tab="table" class="tab-btn inline-flex items-center gap-2 rounded-xl bg-white/80 px-4 py-2 text-sm font-semibold text-rosewood-700 border border-rosewood-200/80 transition hover:bg-rosewood-50">
+        <i data-lucide="grid-3x3" class="h-4 w-4"></i>
+        Tabel Vigenère
+      </button>
+    </div>
+
+    <!-- TAB 1: Main App -->
+    <main id="panel-app" class="space-y-6">
+      <div class="grid gap-6 lg:grid-cols-12">
+        <!-- Input Card -->
+        <section class="glass-card rounded-2xl p-5 sm:p-6 lg:col-span-7">
+          <div class="mb-4 flex items-center justify-between gap-2">
+            <h2 class="font-display text-lg font-bold text-rosewood-900">Masukkan Pesan</h2>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btnSampleHello" class="rounded-lg border border-rosewood-200 bg-rosewood-50 px-2.5 py-1 text-xs font-medium text-rosewood-700 transition hover:bg-rosewood-100">
+                Contoh: HELLO
+              </button>
+              <button type="button" id="btnSampleId" class="rounded-lg border border-rosewood-200 bg-rosewood-50 px-2.5 py-1 text-xs font-medium text-rosewood-700 transition hover:bg-rosewood-100">
+                Contoh Kalimat
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <!-- Pesan Input -->
+            <div>
+              <div class="mb-1.5 flex items-center justify-between">
+                <label for="pesan" class="text-sm font-semibold text-rosewood-900">Pesan (Plaintext / Ciphertext)</label>
+                <span id="pesanCount" class="font-mono text-xs text-rosewood-600/80">0 karakter</span>
+              </div>
+              <textarea
+                id="pesan"
+                rows="4"
+                placeholder="Masukkan pesan rahasia di sini..."
+                class="w-full rounded-xl border border-rosewood-200 bg-cream-50/70 px-4 py-3 font-mono text-sm text-rosewood-900 placeholder:font-sans placeholder:text-rosewood-400 focus:border-rosewood-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-rosewood-500/10 transition"
+              ></textarea>
+            </div>
+
+            <!-- Kunci Input -->
+            <div>
+              <div class="mb-1.5 flex items-center justify-between">
+                <label for="kunci" class="text-sm font-semibold text-rosewood-900">Kata Kunci (Key)</label>
+                <span id="kunciNormalized" class="font-mono text-xs text-rosewood-600/80">Hanya huruf A–Z</span>
+              </div>
+              <div class="relative">
+                <input
+                  type="text"
+                  id="kunci"
+                  placeholder="Contoh: KEY atau RAHASIA"
+                  class="w-full rounded-xl border border-rosewood-200 bg-cream-50/70 px-4 py-2.5 pr-24 font-mono text-sm uppercase text-rosewood-900 placeholder:font-sans placeholder:normal-case placeholder:text-rosewood-400 focus:border-rosewood-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-rosewood-500/10 transition"
+                />
+                <button
+                  type="button"
+                  id="btnRandomKey"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 rounded-lg bg-rosewood-100 px-2.5 py-1 text-xs font-semibold text-rosewood-700 transition hover:bg-rosewood-200"
+                  title="Buat kata kunci acak"
+                >
+                  <i data-lucide="sparkles" class="h-3 w-3"></i>
+                  Acak
+                </button>
+              </div>
+            </div>
+
+            <!-- Error Alert -->
+            <div id="errorBox" class="hidden items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+              <i data-lucide="alert-circle" class="h-4 w-4 shrink-0"></i>
+              <span id="errorText"></span>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                id="btnEncrypt"
+                class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-rosewood-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rosewood-700 active:scale-[0.99] sm:flex-none"
+              >
+                <i data-lucide="lock" class="h-4 w-4"></i>
+                Enkripsi
+              </button>
+              <button
+                type="button"
+                id="btnDecrypt"
+                class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-rosewood-200/80 px-4 py-2.5 text-sm font-semibold text-rosewood-900 transition hover:bg-rosewood-200 active:scale-[0.99] sm:flex-none"
+              >
+                <i data-lucide="unlock" class="h-4 w-4"></i>
+                Dekripsi
+              </button>
+              <button
+                type="button"
+                id="btnClear"
+                class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rosewood-200 bg-white px-4 py-2.5 text-sm font-semibold text-rosewood-700 transition hover:bg-cream-100"
+              >
+                <i data-lucide="rotate-ccw" class="h-4 w-4"></i>
+                Bersihkan
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Output Card -->
+        <section class="glass-card flex flex-col justify-between rounded-2xl p-5 sm:p-6 lg:col-span-5">
+          <div>
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <h2 class="font-display text-lg font-bold text-rosewood-900">Hasil Proses</h2>
+              <span id="statusBadge" class="rounded-full bg-cream-100 px-2.5 py-0.5 text-xs font-semibold text-rosewood-700">
+                Menunggu
+              </span>
+            </div>
+
+            <div
+              id="hasil"
+              class="min-h-[168px] rounded-xl border border-dashed border-rosewood-200 bg-cream-50/80 p-4 font-mono text-sm leading-relaxed text-rosewood-900/70 break-words whitespace-pre-wrap"
+            >Hasil enkripsi atau dekripsi akan muncul di sini.</div>
+          </div>
+
+          <div class="mt-4 space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                id="btnCopy"
+                class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-rosewood-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rosewood-700 disabled:opacity-40"
+              >
+                <i data-lucide="copy" class="h-4 w-4"></i>
+                Salin Hasil
+              </button>
+              <button
+                type="button"
+                id="btnSwap"
+                class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rosewood-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-rosewood-700 transition hover:bg-rosewood-50"
+                title="Pindahkan hasil ke kolom pesan untuk pengujian balik"
+              >
+                <i data-lucide="arrow-left-right" class="h-4 w-4"></i>
+                Tukar
+              </button>
+            </div>
+
+            <p class="text-xs leading-relaxed text-rosewood-700/75">
+              Huruf <span class="font-mono font-semibold">A–Z</span> diproses dengan mempertahankan huruf besar/kecil. Spasi, angka, dan tanda baca tidak diubah.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <!-- Quick Guide / Presentation Demo Card -->
+      <section class="glass-card rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 class="font-display text-base font-bold text-rosewood-900">Ringkasan Rumus Vigenère Cipher</h3>
+            <p class="mt-1 text-xs text-rosewood-700/80 sm:text-sm">
+              Setiap huruf dikonversi ke angka <span class="font-mono font-medium">A=0, B=1, ..., Z=25</span> lalu digeser sesuai huruf kunci yang berulang.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <div class="rounded-xl border border-rosewood-200/80 bg-rosewood-50/80 px-3.5 py-2 font-mono text-xs text-rosewood-900">
+              <span class="font-semibold text-rosewood-600">Enkripsi:</span> C = (P + K) mod 26
+            </div>
+            <div class="rounded-xl border border-rosewood-200/80 bg-cream-100/80 px-3.5 py-2 font-mono text-xs text-rosewood-900">
+              <span class="font-semibold text-rosewood-600">Dekripsi:</span> P = (C - K + 26) mod 26
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- TAB 2: Step-by-step Calculation -->
+    <section id="panel-steps" class="hidden animate-fade-up">
+      <div class="glass-card rounded-2xl p-5 sm:p-6">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-display text-lg font-bold text-rosewood-900">Rincian Perhitungan Karakter</h2>
+            <p class="text-xs text-rosewood-700/80 sm:text-sm">
+              Menampilkan proses konversi huruf ke angka (0–25) secara langsung untuk bahan presentasi.
+            </p>
+          </div>
+          <span id="stepsBadge" class="rounded-full bg-rosewood-100 px-3 py-1 font-mono text-xs font-semibold text-rosewood-700">
+            Belum ada proses
+          </span>
+        </div>
+
+        <div id="stepsEmpty" class="rounded-xl border border-dashed border-rosewood-200 bg-cream-50/60 p-8 text-center text-sm text-rosewood-700/75">
+          Jalankan <strong>Enkripsi</strong> atau <strong>Dekripsi</strong> terlebih dahulu pada tab utama untuk melihat rincian langkah per huruf.
+        </div>
+
+        <div id="stepsTableWrap" class="hidden overflow-x-auto rounded-xl border border-rosewood-200/80">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-rosewood-50 font-semibold text-rosewood-900">
+              <tr>
+                <th class="px-3 py-2.5">#</th>
+                <th class="px-3 py-2.5">Huruf Input</th>
+                <th class="px-3 py-2.5">Huruf Kunci</th>
+                <th class="px-3 py-2.5">Perhitungan (mod 26)</th>
+                <th class="px-3 py-2.5">Hasil</th>
+              </tr>
+            </thead>
+            <tbody id="stepsBody" class="divide-y divide-rosewood-100 bg-white font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Vigenere Table (Tabula Recta) -->
+    <section id="panel-table" class="hidden animate-fade-up">
+      <div class="glass-card rounded-2xl p-5 sm:p-6">
+        <div class="mb-4">
+          <h2 class="font-display text-lg font-bold text-rosewood-900">Tabula Recta (Tabel Vigenère 26×26)</h2>
+          <p class="mt-1 text-xs text-rosewood-700/80 sm:text-sm">
+            Baris menunjukkan huruf <strong>Kata Kunci</strong>, kolom menunjukkan huruf <strong>Plaintext</strong>, dan perpotongannya adalah <strong>Ciphertext</strong>.
+          </p>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-rosewood-200 bg-white p-3">
+          <div id="tabulaRecta" class="inline-block font-mono"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="mt-8 text-center text-xs text-rosewood-700/65">
+      Proyek Mata Kuliah Kriptografi • Implementasi Algoritma Vigenère Cipher
+    </footer>
+  </div>
+
+  <script>
+    const pesanEl = document.getElementById('pesan');
+    const kunciEl = document.getElementById('kunci');
+    const hasilEl = document.getElementById('hasil');
+    const pesanCountEl = document.getElementById('pesanCount');
+    const kunciNormalizedEl = document.getElementById('kunciNormalized');
+    const statusBadgeEl = document.getElementById('statusBadge');
+    const errorBoxEl = document.getElementById('errorBox');
+    const errorTextEl = document.getElementById('errorText');
+    const toastEl = document.getElementById('toast');
+    const toastMsgEl = document.getElementById('toastMessage');
+
+    const stepsBadgeEl = document.getElementById('stepsBadge');
+    const stepsEmptyEl = document.getElementById('stepsEmpty');
+    const stepsTableWrapEl = document.getElementById('stepsTableWrap');
+    const stepsBodyEl = document.getElementById('stepsBody');
+
+    let lastOutput = '';
+    let toastTimer = null;
+
+    function showError(msg) {
+      errorTextEl.textContent = msg;
+      errorBoxEl.classList.remove('hidden');
+      errorBoxEl.classList.add('flex');
+    }
+
+    function hideError() {
+      errorBoxEl.classList.add('hidden');
+      errorBoxEl.classList.remove('flex');
+    }
+
+    function showToast(msg) {
+      toastMsgEl.textContent = msg;
+      toastEl.classList.remove('hidden');
+      toastEl.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.add('hidden');
+        toastEl.classList.remove('flex');
+      }, 2400);
+    }
+
+    function updateCounters() {
+      const len = pesanEl.value.length;
+      pesanCountEl.textContent = `${len} karakter`;
+      const cleanKey = kunciEl.value.toUpperCase().replace(/[^A-Z]/g, '');
+      kunciNormalizedEl.textContent = cleanKey
+        ? `Kunci aktif: ${cleanKey} (${cleanKey.length} huruf)`
+        : 'Hanya huruf A–Z';
+    }
+
+    function prosesVigenere(mode) {
+      hideError();
+      const pesan = pesanEl.value;
+      const kunci = kunciEl.value.toUpperCase().replace(/[^A-Z]/g, '');
+
+      if (pesan.trim() === '') {
+        showError('Silakan masukkan pesan terlebih dahulu.');
+        pesanEl.focus();
+        return;
+      }
+
+      if (kunci === '') {
+        showError('Kata kunci harus mengandung minimal satu huruf A–Z.');
+        kunciEl.focus();
+        return;
+      }
+
+      let hasil = '';
+      let posisiKunci = 0;
+      const steps = [];
+
+      for (let i = 0; i < pesan.length; i++) {
+        const karakter = pesan[i];
+        const huruf = karakter.toUpperCase();
+
+        if (huruf >= 'A' && huruf <= 'Z') {
+          const nilaiPesan = huruf.charCodeAt(0) - 65;
+          const hurufKunci = kunci[posisiKunci % kunci.length];
+          const nilaiKunci = hurufKunci.charCodeAt(0) - 65;
+
+          const nilaiHasil =
+            mode === 'enkripsi'
+              ? (nilaiPesan + nilaiKunci) % 26
+              : (nilaiPesan - nilaiKunci + 26) % 26;
+
+          let hurufHasil = String.fromCharCode(nilaiHasil + 65);
+          if (karakter >= 'a' && karakter <= 'z') {
+            hurufHasil = hurufHasil.toLowerCase();
+          }
+
+          hasil += hurufHasil;
+
+          if (steps.length < 40) {
+            const formula =
+              mode === 'enkripsi'
+                ? `(${nilaiPesan} + ${nilaiKunci}) mod 26 = ${nilaiHasil}`
+                : `(${nilaiPesan} - ${nilaiKunci} + 26) mod 26 = ${nilaiHasil}`;
+            steps.push({
+              idx: steps.length + 1,
+              input: `${huruf} (${nilaiPesan})`,
+              key: `${hurufKunci} (${nilaiKunci})`,
+              formula,
+              output: `${hurufHasil.toUpperCase()} (${nilaiHasil})`
+            });
+          }
+
+          posisiKunci++;
+        } else {
+          hasil += karakter;
+        }
+      }
+
+      lastOutput = hasil;
+      hasilEl.textContent = hasil;
+      hasilEl.classList.remove('text-rosewood-900/70');
+      hasilEl.classList.add('text-rosewood-900', 'font-medium');
+
+      if (mode === 'enkripsi') {
+        statusBadgeEl.textContent = 'Ciphertext (Enkripsi)';
+        statusBadgeEl.className = 'rounded-full bg-rosewood-600 px-2.5 py-0.5 text-xs font-semibold text-white';
+      } else {
+        statusBadgeEl.textContent = 'Plaintext (Dekripsi)';
+        statusBadgeEl.className = 'rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-semibold text-white';
+      }
+
+      renderSteps(mode, steps);
+    }
+
+    function renderSteps(mode, steps) {
+      if (steps.length === 0) {
+        stepsEmptyEl.classList.remove('hidden');
+        stepsTableWrapEl.classList.add('hidden');
+        stepsBadgeEl.textContent = 'Belum ada proses';
+        return;
+      }
+
+      stepsEmptyEl.classList.add('hidden');
+      stepsTableWrapEl.classList.remove('hidden');
+      stepsBadgeEl.textContent =
+        mode === 'enkripsi'
+          ? `Enkripsi (${steps.length} huruf pertama)`
+          : `Dekripsi (${steps.length} huruf pertama)`;
+
+      stepsBodyEl.innerHTML = steps
+        .map(
+          (s) => `
+          <tr class="hover:bg-rosewood-50/60">
+            <td class="px-3 py-2 text-rosewood-500">${s.idx}</td>
+            <td class="px-3 py-2 font-semibold text-rosewood-900">${s.input}</td>
+            <td class="px-3 py-2 text-rosewood-700">${s.key}</td>
+            <td class="px-3 py-2 text-rosewood-700">${s.formula}</td>
+            <td class="px-3 py-2 font-bold text-rosewood-600">${s.output}</td>
+          </tr>
+        `
+        )
+        .join('');
+    }
+
+    function buildTabulaRecta() {
+      const container = document.getElementById('tabulaRecta');
+      const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      let html = '<div class="flex font-bold text-rosewood-600"><span class="tabula-cell"></span>';
+      for (let c = 0; c < 26; c++) {
+        html += `<span class="tabula-cell bg-rosewood-50">${alphabet[c]}</span>`;
+      }
+      html += '</div>';
+
+      for (let r = 0; r < 26; r++) {
+        html += `<div class="flex"><span class="tabula-cell font-bold text-rosewood-600 bg-rosewood-50">${alphabet[r]}</span>`;
+        for (let c = 0; c < 26; c++) {
+          const ch = alphabet[(r + c) % 26];
+          html += `<span class="tabula-cell border border-rosewood-100/70 text-rosewood-900 hover:bg-rosewood-200/70">${ch}</span>`;
+        }
+        html += '</div>';
+      }
+      container.innerHTML = html;
+    }
+
+    function bersihkan() {
+      hideError();
+      pesanEl.value = '';
+      kunciEl.value = '';
+      lastOutput = '';
+      hasilEl.textContent = 'Hasil enkripsi atau dekripsi akan muncul di sini.';
+      hasilEl.classList.add('text-rosewood-900/70');
+      hasilEl.classList.remove('text-rosewood-900', 'font-medium');
+      statusBadgeEl.textContent = 'Menunggu';
+      statusBadgeEl.className = 'rounded-full bg-cream-100 px-2.5 py-0.5 text-xs font-semibold text-rosewood-700';
+      renderSteps('enkripsi', []);
+      updateCounters();
+    }
+
+    function salinHasil() {
+      if (!lastOutput) {
+        showError('Belum ada hasil untuk disalin.');
+        return;
+      }
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard
+          .writeText(lastOutput)
+          .then(() => showToast('Hasil berhasil disalin ke clipboard!'))
+          .catch(() => fallbackCopy(lastOutput));
+      } else {
+        fallbackCopy(lastOutput);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand('copy');
+        showToast('Hasil berhasil disalin!');
+      } catch (e) {
+        showError('Gagal menyalin otomatis. Silakan salin teks secara manual.');
+      }
+      document.body.removeChild(temp);
+    }
+
+    // Event Listeners
+    pesanEl.addEventListener('input', updateCounters);
+    kunciEl.addEventListener('input', updateCounters);
+
+    document.getElementById('btnEncrypt').addEventListener('click', () => prosesVigenere('enkripsi'));
+    document.getElementById('btnDecrypt').addEventListener('click', () => prosesVigenere('dekripsi'));
+    document.getElementById('btnClear').addEventListener('click', bersihkan);
+    document.getElementById('btnCopy').addEventListener('click', salinHasil);
+
+    document.getElementById('btnSwap').addEventListener('click', () => {
+      if (!lastOutput) {
+        showError('Belum ada hasil untuk ditukar ke kolom pesan.');
+        return;
+      }
+      pesanEl.value = lastOutput;
+      updateCounters();
+      showToast('Hasil dipindahkan ke kolom pesan.');
+    });
+
+    document.getElementById('btnSampleHello').addEventListener('click', () => {
+      pesanEl.value = 'HELLO';
+      kunciEl.value = 'KEY';
+      updateCounters();
+      prosesVigenere('enkripsi');
+    });
+
+    document.getElementById('btnSampleId').addEventListener('click', () => {
+      pesanEl.value = 'Pesan rahasia untuk presentasi kriptografi.';
+      kunciEl.value = 'AMAN';
+      updateCounters();
+      prosesVigenere('enkripsi');
+    });
+
+    document.getElementById('btnRandomKey').addEventListener('click', () => {
+      const words = ['KRIPTO', 'RAHASIA', 'SANDI', 'VIGENERE', 'KEAMANAN', 'KUNCI'];
+      kunciEl.value = words[Math.floor(Math.random() * words.length)];
+      updateCounters();
+    });
+
+    // Tab switching
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const panels = {
+      app: document.getElementById('panel-app'),
+      steps: document.getElementById('panel-steps'),
+      table: document.getElementById('panel-table')
+    };
+
+    tabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        tabBtns.forEach((b) => {
+          const isActive = b.getAttribute('data-tab') === target;
+          b.className = isActive
+            ? 'tab-btn inline-flex items-center gap-2 rounded-xl bg-rosewood-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rosewood-700'
+            : 'tab-btn inline-flex items-center gap-2 rounded-xl bg-white/80 px-4 py-2 text-sm font-semibold text-rosewood-700 border border-rosewood-200/80 transition hover:bg-rosewood-50';
+        });
+        Object.keys(panels).forEach((key) => {
+          panels[key].classList.toggle('hidden', key !== target);
+        });
+      });
+    });
+
+    // Init
+    buildTabulaRecta();
+    updateCounters();
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+  </script>
+</body>
+</html>
